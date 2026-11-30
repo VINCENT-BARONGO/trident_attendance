@@ -63,7 +63,11 @@
   "column_break_locate",
   "traccar_url",
   "traccar_username",
-  "traccar_password"
+  "traccar_password",
+  "errands_section",
+  "errands_url",
+  "column_break_errands",
+  "errand_bike_device"
  ],
  "fields": [
   {
@@ -427,12 +431,34 @@
    "fieldname": "traccar_password",
    "fieldtype": "Password",
    "label": "Traccar Password or Token"
+  },
+  {
+   "description": "The office messenger's errands, kept in the company's web app.",
+   "fieldname": "errands_section",
+   "fieldtype": "Section Break",
+   "label": "Errands"
+  },
+  {
+   "description": "The web app's address, e.g. https://app.tridentplumbers.com. Empty = no Send messenger button. Only a System Manager can change this.",
+   "fieldname": "errands_url",
+   "fieldtype": "Data",
+   "label": "Errands Web App"
+  },
+  {
+   "fieldname": "column_break_errands",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "The bike tracker's identifier in Traccar (its IMEI). Empty = the messenger's phone only. Only a System Manager can change this.",
+   "fieldname": "errand_bike_device",
+   "fieldtype": "Data",
+   "label": "Errand Bike Tracker"
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-30 16:00:00.000000",
+ "modified": "2026-11-30 22:30:00.000000",
  "modified_by": "Administrator",
  "module": "Trident Attendance",
  "name": "Trident Attendance Settings",

@@ -62,7 +62,12 @@ fixtures = [
 # Form scripts for other apps' doctypes
 # ---------------------------------------------------------------------------
 
-doctype_js = {"Employee": "public/js/employee.js"}
+doctype_js = {
+	"Employee": "public/js/employee.js",
+	"Sales Invoice": "public/js/send_messenger.js",
+	"Payment Entry": "public/js/send_messenger.js",
+	"Customer": "public/js/send_messenger.js",
+}
 
 # ---------------------------------------------------------------------------
 # Controller override

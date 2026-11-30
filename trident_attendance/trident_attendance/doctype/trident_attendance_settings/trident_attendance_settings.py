@@ -60,7 +60,7 @@ class TridentAttendanceSettings(Document):
 		before = self.get_doc_before_save()
 		# The Traccar login too: whoever points the address at a server of their own is sent it.
 		for field in ("hub_service_user", "employee_token_client", "allow_face_sign_in", "firebase_service_account", "locate_role",
-				"traccar_url", "traccar_username", "traccar_password"):
+				"traccar_url", "traccar_username", "traccar_password", "errands_url", "errand_bike_device"):
 			if (self.get(field) or None) == ((before.get(field) if before else None) or None):
 				continue
 			if "System Manager" not in frappe.get_roles():
