@@ -203,8 +203,10 @@ The hub sends the PIN and the code in the POST body, never in the URL.
 `begin_employee_sign_in` refuses with: `id_number_required`, `invalid_purpose`,
 `not_found`, `ambiguous` (two Active employees share the number), `employee_inactive`,
 `app_access_off`, `no_user`, `user_disabled`, `user_has_other_roles` (the user holds
-anything beyond `Employee`, `Employee Self Service` and `Attendance Marking`: a site
-supervisor signs in this way too, an Attendance Admin, a manager or a System Manager never), `oauth_client_not_set`, `oauth_client_missing`,
+anything beyond `Employee`, `Employee Self Service` and a site supervisor's roles,
+`employee_access.PIN_SIGN_IN_ROLES`: `Attendance Marking`, `Employee ESS`, `Casual Registrar`,
+`Leave Approver`, `Leave Supervisor`, `Wiki User`. An Attendance Admin, a manager, a project
+or stock user or a System Manager is never signed in this way), `oauth_client_not_set`, `oauth_client_missing`,
 `oauth_client_no_scopes`, `pin_required`, `pin_not_set`, `wrong_pin`, `pin_locked` (with
 `retry_after` seconds; the fifth wrong PIN answers this too), `no_contact`,
 `too_many_codes` (with `retry_after`), `send_failed` (the gateway or the mail server

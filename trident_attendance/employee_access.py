@@ -48,9 +48,25 @@ TOKEN_LENGTH = 40
 # three are the roles Frappe gives every user by itself.
 SELF_SERVICE_ROLES = frozenset({"Employee", "Employee Self Service", "All", "Guest", "Desk User"})
 
-# Site supervisors (Attendance Marking) are field staff too, so they may sign in with ID, PIN and
-# code as well. Nothing above that: Attendance Admin, HR and System Manager keep the password.
-PIN_SIGN_IN_ROLES = SELF_SERVICE_ROLES | {"Attendance Marking"}
+# Site supervisors are field staff too, so they may sign in with ID, PIN and code as well, with
+# the roles a supervisor usually holds beside Attendance Marking (decided 30 Nov 2026 from the
+# live sites: without these no Trident supervisor got in). Employee ESS is Trident's own
+# self-service role. Nothing above that: Attendance Admin, HR, the project and stock roles and
+# System Manager keep the password.
+PIN_SIGN_IN_ROLES = SELF_SERVICE_ROLES | {
+	"Attendance Marking",
+	"Employee ESS",
+	"Casual Registrar",
+	"Leave Approver",
+	"Leave Supervisor",
+	"Wiki User",
+}
+
+# The ones among them whose work is other people's records: the crew they clock in, the casuals
+# they register, the leave they approve. Such a user is not narrowed to their own Employee at
+# sign-in (`_ensure_own_user_permission`); they keep what the office gave their login, the same
+# as when they sign in with a password.
+SUPERVISING_ROLES = frozenset({"Attendance Marking", "Casual Registrar", "Leave Approver", "Leave Supervisor"})
 
 # Who may reset an employee's PIN from the Employee form.
 PIN_RESET_ROLES = frozenset({"HR Manager", "HR User", "Attendance Admin", "System Manager"})
@@ -67,7 +83,7 @@ REASONS = {
 	"no_photo": "The employee has no photo.",
 	"no_user": "The employee has no linked user.",
 	"user_disabled": "The employee's user is disabled.",
-	"user_has_other_roles": "The employee's user holds roles beyond self service and attendance marking.",
+	"user_has_other_roles": "The employee's user holds roles beyond an employee's or a site supervisor's.",
 	"oauth_client_not_set": "Employee Token OAuth Client is not set in Trident Attendance Settings.",
 	"oauth_client_missing": "The Employee Token OAuth Client does not exist.",
 	"oauth_client_no_scopes": "The Employee Token OAuth Client allows neither 'openid' nor 'all'.",
@@ -370,7 +386,8 @@ def _issue_token(row, kind, device, settings, client, scopes, revoke_all=False) 
 	unless `revoke_all` is given.
 	"""
 	user = row.user_id
-	_ensure_own_user_permission(user, row.name)
+	if not SUPERVISING_ROLES & set(frappe.get_roles(user)):
+		_ensure_own_user_permission(user, row.name)
 	revoked = _revoke_all(user) if revoke_all or kind == KIND_OWN else 0
 	if kind == KIND_OWN:
 		expires_in, refresh_token = OWN_TOKEN_SECONDS, _new_token()

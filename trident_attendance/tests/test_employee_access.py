@@ -375,12 +375,27 @@ class TestIssueEmployeeToken(EmployeeAccessCase):
 
 	def test_a_supervisor_signs_in_this_way_too(self):
 		frappe.set_user("Administrator")
-		frappe.get_doc("User", self.user).add_roles("Attendance Marking")
+		frappe.get_doc("User", self.user).add_roles("Attendance Marking", "Casual Registrar", "Leave Approver")
 		frappe.set_user(HUB)
 		for kind in ("own", "helper"):
 			result = issue_employee_token(self.employee, kind)
 			self.assertTrue(result["ok"], result)
 			self.assertEqual(accepted(result["access_token"]), self.user)
+
+	def test_a_supervisor_is_not_narrowed_to_their_own_records(self):
+		own = {"user": self.user, "allow": "Employee", "for_value": self.employee}
+		frappe.db.delete("User Permission", own)
+		frappe.set_user("Administrator")
+		frappe.get_doc("User", self.user).add_roles("Attendance Marking")
+		frappe.set_user(HUB)
+		self.assertTrue(issue_employee_token(self.employee, "own")["ok"])
+		self.assertFalse(frappe.db.exists("User Permission", own))
+		# An employee with no such role still is.
+		frappe.set_user("Administrator")
+		frappe.get_doc("User", self.user).remove_roles("Attendance Marking")
+		frappe.set_user(HUB)
+		self.assertTrue(issue_employee_token(self.employee, "own")["ok"])
+		self.assertTrue(frappe.db.exists("User Permission", {**own, "apply_to_all_doctypes": 1}))
 
 	def test_a_supervisor_with_an_office_role_is_refused(self):
 		frappe.set_user("Administrator")
@@ -391,7 +406,7 @@ class TestIssueEmployeeToken(EmployeeAccessCase):
 		self.assertEqual(self.active_tokens(), 0)
 
 	def test_user_with_more_than_a_supervisor_is_refused(self):
-		for role in ("Attendance Admin", "HR Manager", "HR User", "System Manager", "Accounts User"):
+		for role in ("Attendance Admin", "Casual Approver", "HR Manager", "HR User", "System Manager", "Projects User"):
 			frappe.db.savepoint("tok_role")
 			frappe.set_user("Administrator")
 			frappe.get_doc("User", self.user).add_roles(role)
