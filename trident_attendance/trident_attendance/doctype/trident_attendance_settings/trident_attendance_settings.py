@@ -28,6 +28,28 @@ class TridentAttendanceSettings(Document):
 				indicator="orange",
 			)
 
+	def validate_pin_sign_in_roles(self, before):
+		"""The roles whose holders may sign in with ID, PIN and code. The list decides who gets in
+		without a password, so it is a System Manager's to change, and a role that reads and
+		changes everything is never on it."""
+		from trident_attendance.employee_access import NEVER_PIN_SIGN_IN_ROLES
+
+		def rows(doc):
+			return sorted((r.role or "", cint(r.keeps_access)) for r in (doc.get("pin_sign_in_roles") or [])) if doc else []
+
+		seen = set()
+		for row in self.get("pin_sign_in_roles") or []:
+			if row.role in NEVER_PIN_SIGN_IN_ROLES:
+				frappe.throw(_("{0} can never sign in with a PIN: take it off the list.").format(row.role))
+			if row.role in seen:
+				frappe.throw(_("{0} is on the PIN sign-in list twice.").format(row.role))
+			seen.add(row.role)
+		if rows(self) != rows(before) and "System Manager" not in frappe.get_roles():
+			frappe.throw(
+				_("Only a System Manager can change {0}.").format(_("Roles That May Sign In With a PIN")),
+				frappe.PermissionError,
+			)
+
 	def validate_employee_access(self):
 		"""Who the hub is and which client its tokens are for decide who can be signed in as an
 		employee. An Attendance Admin or HR Manager can save the rest of this page; naming
@@ -46,6 +68,7 @@ class TridentAttendanceSettings(Document):
 					_("Only a System Manager can change {0}.").format(self.meta.get_label(field)),
 					frappe.PermissionError,
 				)
+		self.validate_pin_sign_in_roles(before)
 		# Empty on a site that had these settings before the field existed.
 		self.helper_token_minutes = cint(self.helper_token_minutes) or 10
 		if not 1 <= self.helper_token_minutes <= 60:

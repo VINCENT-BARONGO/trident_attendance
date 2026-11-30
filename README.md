@@ -203,10 +203,11 @@ The hub sends the PIN and the code in the POST body, never in the URL.
 `begin_employee_sign_in` refuses with: `id_number_required`, `invalid_purpose`,
 `not_found`, `ambiguous` (two Active employees share the number), `employee_inactive`,
 `app_access_off`, `no_user`, `user_disabled`, `user_has_other_roles` (the user holds
-anything beyond `Employee`, `Employee Self Service` and a site supervisor's roles,
-`employee_access.PIN_SIGN_IN_ROLES`: `Attendance Marking`, `Employee ESS`, `Casual Registrar`,
-`Leave Approver`, `Leave Supervisor`, `Wiki User`. An Attendance Admin, a manager, a project
-or stock user or a System Manager is never signed in this way), `oauth_client_not_set`, `oauth_client_missing`,
+anything beyond `Employee`, `Employee Self Service` and the roles on
+the list in Trident Attendance Settings > Roles That May Sign In With a PIN, which a System
+Manager edits on the site with no release of this app. It starts as `Attendance Marking`,
+`Employee ESS`, `Casual Registrar`, `Leave Approver`, `Leave Supervisor`, `Wiki User`. A user
+holding any role not listed there signs in with a password; a System Manager always does), `oauth_client_not_set`, `oauth_client_missing`,
 `oauth_client_no_scopes`, `pin_required`, `pin_not_set`, `wrong_pin`, `pin_locked` (with
 `retry_after` seconds; the fifth wrong PIN answers this too), `no_contact`,
 `too_many_codes` (with `retry_after`), `send_failed` (the gateway or the mail server

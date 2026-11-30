@@ -48,25 +48,51 @@ TOKEN_LENGTH = 40
 # three are the roles Frappe gives every user by itself.
 SELF_SERVICE_ROLES = frozenset({"Employee", "Employee Self Service", "All", "Guest", "Desk User"})
 
-# Site supervisors are field staff too, so they may sign in with ID, PIN and code as well, with
-# the roles a supervisor usually holds beside Attendance Marking (decided 30 Nov 2026 from the
-# live sites: without these no Trident supervisor got in). Employee ESS is Trident's own
-# self-service role. Nothing above that: Attendance Admin, HR, the project and stock roles and
-# System Manager keep the password.
-PIN_SIGN_IN_ROLES = SELF_SERVICE_ROLES | {
-	"Attendance Marking",
-	"Employee ESS",
-	"Casual Registrar",
-	"Leave Approver",
-	"Leave Supervisor",
-	"Wiki User",
-}
-
-# The ones among them whose work is other people's records: the crew they clock in, the casuals
-# they register, the leave they approve. Such a user is not narrowed to their own Employee at
+# Which other roles a user may hold and still sign in with ID, PIN and code is the site's choice:
+# Trident Attendance Settings > Roles That May Sign In With a PIN (`pin_sign_in_roles`). A new
+# role there needs no release of this app. What follows is only what that list starts as, once,
+# on a site that has never had one (`seed_pin_sign_in_roles`): the roles a site supervisor held
+# on the live sites on 30 Nov 2026. Employee ESS is Trident's own self-service role. True marks
+# the roles whose work is other people's records: the crew they clock in, the casuals they
+# register, the leave they approve. A user holding one is not narrowed to their own Employee at
 # sign-in (`_ensure_own_user_permission`); they keep what the office gave their login, the same
 # as when they sign in with a password.
-SUPERVISING_ROLES = frozenset({"Attendance Marking", "Casual Registrar", "Leave Approver", "Leave Supervisor"})
+DEFAULT_PIN_SIGN_IN_ROLES = {
+	"Attendance Marking": True,
+	"Casual Registrar": True,
+	"Leave Approver": True,
+	"Leave Supervisor": True,
+	"Employee ESS": False,
+	"Wiki User": False,
+}
+
+# Never signed in this way, whatever the list says: these read and change everything.
+NEVER_PIN_SIGN_IN_ROLES = frozenset({"System Manager", "Administrator"})
+
+
+def pin_sign_in_roles(settings=None) -> tuple[frozenset, frozenset]:
+	"""(roles a PIN sign-in user may hold, those among them that work with other people's
+	records), from the settings. The self-service roles are always among the first."""
+	rows = (settings or get_settings()).get("pin_sign_in_roles") or []
+	listed = {row.role: cint(row.keeps_access) for row in rows if row.role and row.role not in NEVER_PIN_SIGN_IN_ROLES}
+	return SELF_SERVICE_ROLES | frozenset(listed), frozenset(role for role, keeps in listed.items() if keeps)
+
+
+def seed_pin_sign_in_roles():
+	"""Gives the list its starting rows, once per site (after_migrate). A site that later empties
+	the list keeps it empty: `pin_roles_seeded` remembers that it was given."""
+	settings = frappe.get_doc("Trident Attendance Settings")
+	if cint(settings.get("pin_roles_seeded")):
+		return
+	if not settings.get("pin_sign_in_roles"):
+		for role, keeps in DEFAULT_PIN_SIGN_IN_ROLES.items():
+			if frappe.db.exists("Role", role):
+				settings.append("pin_sign_in_roles", {"role": role, "keeps_access": cint(keeps)})
+	settings.pin_roles_seeded = 1
+	# Only the list is being written: nothing else on the page is re-judged, and no user is asked for.
+	settings.flags.ignore_validate = True
+	settings.flags.ignore_mandatory = True
+	settings.save(ignore_permissions=True)
 
 # Who may reset an employee's PIN from the Employee form.
 PIN_RESET_ROLES = frozenset({"HR Manager", "HR User", "Attendance Admin", "System Manager"})
@@ -193,12 +219,16 @@ def _user_state(user: str | None) -> dict:
 	"""What the token rules need to know about an employee's linked user."""
 	enabled = frappe.db.get_value("User", user, "enabled") if user else None
 	exists = enabled is not None
-	extra = sorted(set(frappe.get_roles(user)) - PIN_SIGN_IN_ROLES) if exists else []
+	settings = get_settings()
+	allowed, _keeps = pin_sign_in_roles(settings)
+	extra = sorted(set(frappe.get_roles(user)) - allowed) if exists else []
+	# Administrator holds every role, so it lands in `extra` too. The hub's own login is never
+	# signed in as an employee, whatever roles the list comes to hold.
+	never = ("Administrator", "Guest", settings.get("hub_service_user"))
 	return {
 		"has_user": exists,
 		"user_enabled": bool(exists and cint(enabled)),
-		# Administrator holds every role, so it lands here too.
-		"pin_sign_in_allowed": exists and not extra and user not in ("Administrator", "Guest"),
+		"pin_sign_in_allowed": exists and not extra and user not in never,
 	}
 
 
@@ -386,7 +416,7 @@ def _issue_token(row, kind, device, settings, client, scopes, revoke_all=False) 
 	unless `revoke_all` is given.
 	"""
 	user = row.user_id
-	if not SUPERVISING_ROLES & set(frappe.get_roles(user)):
+	if not pin_sign_in_roles(settings)[1] & set(frappe.get_roles(user)):
 		_ensure_own_user_permission(user, row.name)
 	revoked = _revoke_all(user) if revoke_all or kind == KIND_OWN else 0
 	if kind == KIND_OWN:

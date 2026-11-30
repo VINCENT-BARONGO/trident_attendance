@@ -38,6 +38,14 @@ def after_migrate():
 	ensure_standard_perms()
 	ensure_casual_approval()
 	ensure_app_notifier()
+	ensure_pin_sign_in_roles()
+
+
+def ensure_pin_sign_in_roles():
+	"""Trident Attendance Settings > Roles That May Sign In With a PIN gets its starting rows, once."""
+	from trident_attendance.employee_access import seed_pin_sign_in_roles
+
+	seed_pin_sign_in_roles()
 
 
 def ensure_app_notifier():

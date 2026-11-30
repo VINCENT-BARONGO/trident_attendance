@@ -21,6 +21,7 @@ class TestAccessHardening(FrappeTestCase):
 		super().setUp()
 		self.addCleanup(helpers.reset)
 		frappe.set_user("Administrator")
+		helpers.set_pin_roles()
 		emp, self.user = helpers.make_self_service_employee("Tokharden")
 		self.employee = emp.name
 

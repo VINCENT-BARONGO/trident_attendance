@@ -51,6 +51,7 @@ class EmployeeAccessCase(FrappeTestCase):
 			helper_token_minutes=10,
 			allow_face_sign_in=self.FACE_SIGN_IN,
 		)
+		helpers.set_pin_roles()
 		self.employee, self.user = helpers.make_self_service_employee("Tokone", id_number=ID_NUMBER)
 		self.employee = self.employee.name
 		frappe.set_user(HUB)

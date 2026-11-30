@@ -108,6 +108,24 @@ def set_settings(**values):
 	frappe.clear_document_cache(SETTINGS_DOCTYPE, SETTINGS_DOCTYPE)
 
 
+def set_pin_roles(roles=None):
+	"""Trident Attendance Settings > Roles That May Sign In With a PIN, as {role: works with other
+	people's records}. Default: what a site starts with, as far as the roles exist here."""
+	from trident_attendance.employee_access import DEFAULT_PIN_SIGN_IN_ROLES
+
+	if roles is None:
+		roles = {r: k for r, k in DEFAULT_PIN_SIGN_IN_ROLES.items() if frappe.db.exists("Role", r)}
+	user = frappe.session.user
+	frappe.set_user("Administrator")
+	settings = frappe.get_doc(SETTINGS_DOCTYPE)
+	settings.set("pin_sign_in_roles", [{"role": r, "keeps_access": int(bool(k))} for r, k in roles.items()])
+	settings.flags.ignore_validate = True
+	settings.flags.ignore_mandatory = True
+	settings.save(ignore_permissions=True)
+	frappe.clear_document_cache(SETTINGS_DOCTYPE, SETTINGS_DOCTYPE)
+	frappe.set_user(user)
+
+
 def set_sms_gateway(url="https://sms.tok-test.example/send"):
 	"""SMS Settings as a site with a gateway has them. Tests patch the request itself."""
 	for field, value in (("sms_gateway_url", url), ("message_parameter", "message"), ("receiver_parameter", "to")):

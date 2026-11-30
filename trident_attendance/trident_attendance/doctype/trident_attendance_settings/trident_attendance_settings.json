@@ -45,6 +45,9 @@
   "allow_face_sign_in",
   "store_review_employee",
   "store_review_code",
+  "pin_roles_section",
+  "pin_sign_in_roles",
+  "pin_roles_seeded",
   "push_section",
   "push_enabled",
   "column_break_push",
@@ -312,6 +315,26 @@
    "length": 6
   },
   {
+   "description": "An employee whose ERP user holds only Employee and Employee Self Service can always sign in with ID number, PIN and code. A user who also holds other roles can do so only when every one of those roles is listed here; anyone holding a role that is not listed signs in with their password. System Manager can never be listed. Only a System Manager can change this list.",
+   "fieldname": "pin_roles_section",
+   "fieldtype": "Section Break",
+   "label": "Roles That May Sign In With a PIN"
+  },
+  {
+   "fieldname": "pin_sign_in_roles",
+   "fieldtype": "Table",
+   "label": "Roles",
+   "options": "Trident PIN Sign-in Role"
+  },
+  {
+   "default": "0",
+   "fieldname": "pin_roles_seeded",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "PIN Roles Seeded",
+   "read_only": 1
+  },
+  {
    "description": "The employee app's phones get a notification for a new announcement, a leave decision and a new payslip, through Firebase Cloud Messaging. Only a System Manager can change the service account. The button below sends a test to your own phones.",
    "fieldname": "push_section",
    "fieldtype": "Section Break",
@@ -409,7 +432,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-26 12:00:00.000000",
+ "modified": "2026-11-30 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trident Attendance",
  "name": "Trident Attendance Settings",
