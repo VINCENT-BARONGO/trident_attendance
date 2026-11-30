@@ -16,6 +16,9 @@ class TestPinSignInRoles(EmployeeAccessCase):
 	"""Which roles may sign in with ID, PIN and code is the site's own list (Trident Attendance
 	Settings > Roles That May Sign In With a PIN), changed there with no release of the app."""
 
+	# `issue_employee_token` is the hub's shortest way to a token; it answers only with this on.
+	FACE_SIGN_IN = 1
+
 	def give(self, *roles):
 		frappe.set_user("Administrator")
 		frappe.get_doc("User", self.user).add_roles(*roles)
