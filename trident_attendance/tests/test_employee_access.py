@@ -247,7 +247,7 @@ class TestGetEmployeeForVerification(EmployeeAccessCase):
 		cases = (
 			("app_access_off", lambda: frappe.db.set_value("Employee", self.employee, "custom_app_access", 0)),
 			("user_disabled", lambda: frappe.db.set_value("User", self.user, "enabled", 0)),
-			("user_has_other_roles", lambda: frappe.get_doc("User", self.user).add_roles("Attendance Marking")),
+			("user_has_other_roles", lambda: frappe.get_doc("User", self.user).add_roles("Attendance Admin")),
 			("no_user", lambda: frappe.db.set_value("Employee", self.employee, "user_id", None)),
 		)
 		self.assertIsNone(get_employee_for_verification(ID_NUMBER)["reason"])
@@ -373,8 +373,25 @@ class TestIssueEmployeeToken(EmployeeAccessCase):
 			self.assertRefused(issue_employee_token(self.employee, kind), "user_disabled")
 		self.assertEqual(self.active_tokens(), 0)
 
-	def test_user_with_more_than_self_service_is_refused(self):
-		for role in ("Attendance Marking", "Attendance Admin", "HR Manager", "HR User", "System Manager"):
+	def test_a_supervisor_signs_in_this_way_too(self):
+		frappe.set_user("Administrator")
+		frappe.get_doc("User", self.user).add_roles("Attendance Marking")
+		frappe.set_user(HUB)
+		for kind in ("own", "helper"):
+			result = issue_employee_token(self.employee, kind)
+			self.assertTrue(result["ok"], result)
+			self.assertEqual(accepted(result["access_token"]), self.user)
+
+	def test_a_supervisor_with_an_office_role_is_refused(self):
+		frappe.set_user("Administrator")
+		frappe.get_doc("User", self.user).add_roles("Attendance Marking", "HR User")
+		frappe.set_user(HUB)
+		for kind in ("own", "helper"):
+			self.assertRefused(issue_employee_token(self.employee, kind), "user_has_other_roles")
+		self.assertEqual(self.active_tokens(), 0)
+
+	def test_user_with_more_than_a_supervisor_is_refused(self):
+		for role in ("Attendance Admin", "HR Manager", "HR User", "System Manager", "Accounts User"):
 			frappe.db.savepoint("tok_role")
 			frappe.set_user("Administrator")
 			frappe.get_doc("User", self.user).add_roles(role)
@@ -389,7 +406,7 @@ class TestIssueEmployeeToken(EmployeeAccessCase):
 	def test_a_refused_own_request_revokes_nothing(self):
 		own = issue_employee_token(self.employee, "own")
 		frappe.set_user("Administrator")
-		frappe.get_doc("User", self.user).add_roles("Attendance Marking")
+		frappe.get_doc("User", self.user).add_roles("Attendance Admin")
 		frappe.set_user(HUB)
 		self.assertRefused(issue_employee_token(self.employee, "own"), "user_has_other_roles")
 		self.assertEqual(accepted(own["access_token"]), self.user)

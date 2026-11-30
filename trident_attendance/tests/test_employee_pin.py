@@ -318,7 +318,7 @@ class TestBegin(PinCase):
 		cases = (
 			("app_access_off", lambda: frappe.db.set_value("Employee", self.employee, "custom_app_access", 0)),
 			("user_disabled", lambda: frappe.db.set_value("User", self.user, "enabled", 0)),
-			("user_has_other_roles", lambda: frappe.get_doc("User", self.user).add_roles("Attendance Marking")),
+			("user_has_other_roles", lambda: frappe.get_doc("User", self.user).add_roles("Attendance Admin")),
 			("no_user", lambda: frappe.db.set_value("Employee", self.employee, "user_id", None)),
 			("oauth_client_not_set", lambda: helpers.set_settings(employee_token_client=None)),
 			("oauth_client_missing", lambda: helpers.set_settings(employee_token_client="tok-no-such-client")),
@@ -846,7 +846,7 @@ class TestComplete(PinCase):
 			("employee_inactive", lambda: frappe.db.set_value("Employee", self.employee, "status", "Left")),
 			("app_access_off", lambda: frappe.db.set_value("Employee", self.employee, "custom_app_access", 0)),
 			("user_disabled", lambda: frappe.db.set_value("User", self.user, "enabled", 0)),
-			("user_has_other_roles", lambda: frappe.get_doc("User", self.user).add_roles("Attendance Marking")),
+			("user_has_other_roles", lambda: frappe.get_doc("User", self.user).add_roles("Attendance Admin")),
 			("no_user", lambda: frappe.db.set_value("Employee", self.employee, "user_id", None)),
 			("oauth_client_not_set", lambda: helpers.set_settings(employee_token_client=None)),
 			("oauth_client_missing", lambda: helpers.set_settings(employee_token_client="tok-no-such-client")),

@@ -48,6 +48,10 @@ TOKEN_LENGTH = 40
 # three are the roles Frappe gives every user by itself.
 SELF_SERVICE_ROLES = frozenset({"Employee", "Employee Self Service", "All", "Guest", "Desk User"})
 
+# Site supervisors (Attendance Marking) are field staff too, so they may sign in with ID, PIN and
+# code as well. Nothing above that: Attendance Admin, HR and System Manager keep the password.
+PIN_SIGN_IN_ROLES = SELF_SERVICE_ROLES | {"Attendance Marking"}
+
 # Who may reset an employee's PIN from the Employee form.
 PIN_RESET_ROLES = frozenset({"HR Manager", "HR User", "Attendance Admin", "System Manager"})
 
@@ -63,7 +67,7 @@ REASONS = {
 	"no_photo": "The employee has no photo.",
 	"no_user": "The employee has no linked user.",
 	"user_disabled": "The employee's user is disabled.",
-	"user_has_other_roles": "The employee's user holds roles beyond self service.",
+	"user_has_other_roles": "The employee's user holds roles beyond self service and attendance marking.",
 	"oauth_client_not_set": "Employee Token OAuth Client is not set in Trident Attendance Settings.",
 	"oauth_client_missing": "The Employee Token OAuth Client does not exist.",
 	"oauth_client_no_scopes": "The Employee Token OAuth Client allows neither 'openid' nor 'all'.",
@@ -173,12 +177,12 @@ def _user_state(user: str | None) -> dict:
 	"""What the token rules need to know about an employee's linked user."""
 	enabled = frappe.db.get_value("User", user, "enabled") if user else None
 	exists = enabled is not None
-	extra = sorted(set(frappe.get_roles(user)) - SELF_SERVICE_ROLES) if exists else []
+	extra = sorted(set(frappe.get_roles(user)) - PIN_SIGN_IN_ROLES) if exists else []
 	return {
 		"has_user": exists,
 		"user_enabled": bool(exists and cint(enabled)),
 		# Administrator holds every role, so it lands here too.
-		"self_service_only": exists and not extra and user not in ("Administrator", "Guest"),
+		"pin_sign_in_allowed": exists and not extra and user not in ("Administrator", "Guest"),
 	}
 
 
@@ -194,7 +198,7 @@ def _refusal_for(row, state, need_photo=False) -> str | None:
 		return "no_user"
 	if not state["user_enabled"]:
 		return "user_disabled"
-	if not state["self_service_only"]:
+	if not state["pin_sign_in_allowed"]:
 		return "user_has_other_roles"
 	return None
 
@@ -324,7 +328,7 @@ def on_employee_update(doc, method=None):
 	if not lost:
 		return
 	try:
-		if not _user_state(before.user_id)["self_service_only"]:
+		if not _user_state(before.user_id)["pin_sign_in_allowed"]:
 			return  # an office user's own sign-in is not this app's to end
 		_revoke_all(before.user_id)
 	except Exception:

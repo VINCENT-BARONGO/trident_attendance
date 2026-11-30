@@ -64,6 +64,15 @@ class TestAccessHardening(FrappeTestCase):
 			on_employee_update(doc)
 			self.assertEqual(self._active_tokens(), 0, change)
 
+	def test_a_supervisor_who_leaves_is_signed_out_too(self):
+		frappe.get_doc("User", self.user).add_roles("Attendance Marking")
+		self._token()
+		doc = frappe.get_doc("Employee", self.employee)
+		doc._doc_before_save = frappe.get_doc("Employee", self.employee)
+		doc.update({"status": "Left", "relieving_date": nowdate()})
+		on_employee_update(doc)
+		self.assertEqual(self._active_tokens(), 0)
+
 	def test_an_unrelated_change_keeps_the_sign_in(self):
 		self._token()
 		doc = frappe.get_doc("Employee", self.employee)
