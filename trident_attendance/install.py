@@ -39,6 +39,14 @@ def after_migrate():
 	ensure_casual_approval()
 	ensure_app_notifier()
 	ensure_pin_sign_in_roles()
+	ensure_telegram_roles()
+
+
+def ensure_telegram_roles():
+	"""The roles of the web app's and other bots' logins for Employee.custom_telegram_id."""
+	from trident_attendance.telegram_link import ensure_roles
+
+	ensure_roles()
 
 
 def ensure_pin_sign_in_roles():

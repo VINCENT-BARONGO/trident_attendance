@@ -86,6 +86,7 @@ override_doctype_class = {
 
 doc_events = {
 	"Employee": {
+		"validate": "trident_attendance.telegram_link.validate_employee",
 		"on_trash": [
 			"trident_attendance.employee_pin.on_employee_trash",
 			"trident_attendance.shift.on_employee_trash",
