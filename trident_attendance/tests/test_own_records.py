@@ -1,7 +1,13 @@
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from trident_attendance.own_records import apply_own_leave, get_own_photo, get_own_records, withdraw_own_leave
+from trident_attendance.own_records import (
+	apply_own_leave,
+	attach_own_leave_file,
+	get_own_photo,
+	get_own_records,
+	withdraw_own_leave,
+)
 from trident_attendance.tests import helpers
 
 PROJECT_FIELD = "custom_project"
@@ -183,10 +189,37 @@ class TestOwnLeave(OwnRecordsCase):
 		self.assertRaises(frappe.ValidationError, withdraw_own_leave, mine)
 		self.assertEqual(frappe.db.get_value("Leave Application", theirs, "status"), "Open")
 
+	def test_attach_sheet_to_own_leave_only(self):
+		import base64
+
+		pdf = base64.b64encode(b"%PDF-1.4 sick sheet").decode()
+		self.as_employee()
+		mine = self.apply()["name"]
+		frappe.set_user(self.other_user)
+		theirs = self.apply()["name"]
+		self.assertRaises(frappe.DoesNotExistError, attach_own_leave_file, mine, pdf)
+		self.as_employee()
+		self.assertRaises(frappe.DoesNotExistError, attach_own_leave_file, theirs, pdf)
+		out = attach_own_leave_file(mine, pdf, "../my sheet.png")
+		self.assertTrue(out["file_name"].endswith(".pdf") and "/" not in out["file_name"])
+		self.assertEqual(out["is_private"], 1)
+		self.assertEqual(
+			frappe.db.get_value("File", out["name"], ["attached_to_doctype", "attached_to_name"]),
+			("Leave Application", mine),
+		)
+		jpg = base64.b64encode(bytes([255, 216, 255]) + b"photo").decode()
+		self.assertTrue(attach_own_leave_file(mine, jpg)["file_name"].endswith(".jpg"))
+		self.assertRaises(frappe.ValidationError, attach_own_leave_file, mine, base64.b64encode(b"MZ exe").decode())
+		self.assertRaises(frappe.ValidationError, attach_own_leave_file, mine, "not base64!")
+		self.assertRaises(frappe.ValidationError, attach_own_leave_file, mine, "")
+		withdraw_own_leave(mine)
+		self.assertRaises(frappe.ValidationError, attach_own_leave_file, mine, pdf)
+
 	def test_who_may_not(self):
 		frappe.set_user("Guest")
 		self.assertRaises(frappe.PermissionError, self.apply)
 		self.assertRaises(frappe.PermissionError, withdraw_own_leave, "x")
+		self.assertRaises(frappe.PermissionError, attach_own_leave_file, "x", "")
 		user = helpers.make_user(f"tokloose@{helpers.TEST_DOMAIN}").name
 		frappe.set_user(user)
 		self.assertRaises(frappe.PermissionError, self.apply)

@@ -193,3 +193,62 @@ def withdraw_own_leave(name):
 	doc.status = "Cancelled"
 	doc.save(ignore_permissions=True)
 	return {field: doc.get(field) for field in LEAVE_ANSWER}
+
+
+# Owner, 3 Dec 2026: a sick leave goes with the sick sheet, a photo or a PDF. My HR sends it here so
+# that a supervisor, whom a project User Permission refuses their own application, can attach it too.
+SHEET_MAX = 10 * 1024 * 1024
+SHEET_TYPES = ((b"%PDF-", "pdf"), (b"\xff\xd8\xff", "jpg"), (b"\x89PNG", "png"))
+
+
+def _sheet_ext(data: bytes):
+	"""The file's kind from its first bytes (never from its name): pdf, jpg, png, webp, heic or None."""
+	for magic, ext in SHEET_TYPES:
+		if data.startswith(magic):
+			return ext
+	if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+		return "webp"
+	if data[4:8] == b"ftyp" and data[8:12] in (b"heic", b"heix", b"mif1", b"msf1", b"heif"):
+		return "heic"
+	return None
+
+
+@frappe.whitelist(methods=["POST"])
+def attach_own_leave_file(name, content, file_name=None):
+	"""A private file (base64 `content`: a PDF or a photo, at most 10 MB) attached to the caller's own
+	leave application `name`, not cancelled. Another person's answers exactly like one that does not
+	exist. Returns the new File's name, file_name, file_url and is_private."""
+	import base64
+	import binascii
+
+	employees = _own_employee_for_leave(require_signed_in(), "write")
+	row = frappe.db.get_value(LEAVE, {"name": name, "employee": ["in", employees]}, ["docstatus", "status"], as_dict=True)
+	if not row:
+		frappe.throw(_("No such leave application."), frappe.DoesNotExistError)
+	if row.docstatus == 2 or row.status == "Cancelled":
+		frappe.throw(_("This leave application was cancelled."), frappe.ValidationError)
+	try:
+		data = base64.b64decode(content or "", validate=True)
+	except (binascii.Error, ValueError):
+		frappe.throw(_("The file could not be read."), frappe.ValidationError)
+	if not data:
+		frappe.throw(_("The file is empty."), frappe.ValidationError)
+	if len(data) > SHEET_MAX:
+		frappe.throw(_("The file is too large (10 MB at most)."), frappe.ValidationError)
+	ext = _sheet_ext(data)
+	if not ext:
+		frappe.throw(_("The file must be a photo (JPG, PNG, HEIC) or a PDF."), frappe.ValidationError)
+	base = re.sub(r"[^A-Za-z0-9._-]+", "_", str(file_name or "").rsplit("/", 1)[-1]).strip("._")[:100]
+	base = base.rsplit(".", 1)[0] if "." in base else base
+	doc = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": f"{base or 'sick-sheet-' + name}.{ext}",
+			"attached_to_doctype": LEAVE,
+			"attached_to_name": name,
+			"is_private": 1,
+			"content": data,
+		}
+	)
+	doc.insert(ignore_permissions=True)
+	return {"name": doc.name, "file_name": doc.file_name, "file_url": doc.file_url, "is_private": doc.is_private}
