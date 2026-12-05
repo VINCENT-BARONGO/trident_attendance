@@ -141,6 +141,7 @@ doc_events = {
 
 scheduler_events = {
 	"hourly": [
+		"trident_attendance.shift_expiry.keep_off",
 		"trident_attendance.tasks.finalise_days",
 	],
 	"daily": [
