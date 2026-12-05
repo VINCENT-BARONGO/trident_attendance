@@ -39,6 +39,14 @@ def after_migrate():
 	ensure_casual_approval()
 	ensure_app_notifier()
 	ensure_pin_sign_in_roles()
+	keep_shift_expiry_off()
+
+
+def keep_shift_expiry_off():
+	"""HRMS's nightly job that sets past Shift Assignments Inactive stays stopped (shift_expiry.py)."""
+	from trident_attendance.shift_expiry import keep_off
+
+	keep_off()
 
 
 def ensure_pin_sign_in_roles():
