@@ -8,13 +8,14 @@ Instant rules run when the punch arrives (or when its project is set); day rules
 day is complete and look at all of an employee's punches for that date together.
 """
 
-from datetime import date
+from datetime import date, time
 
 import frappe
-from frappe.utils import cint, flt, getdate
+from frappe.utils import cint, flt, get_datetime, getdate
 
 from hrms.hr.utils import get_distance_between_coordinates
 
+from trident_attendance import work_day
 from trident_attendance.utils import (
 	INTERNAL_SOURCE_PREFIX,
 	STATUS_REJECTED,
@@ -41,6 +42,7 @@ SUPERVISOR_NOT_IN = "Supervisor not checked in first"
 SUPERVISOR_NOT_OUT = "Supervisor not checked out first"
 MIXED_PREFIX = "Mixed projects:"
 ALREADY_MARKED_PREFIX = "Attendance already marked:"
+MORNING_BEFORE_NIGHT = "Morning punch before the night"
 REJECTED_PREFIX = "Rejected:"
 
 PROJECT_PREFIXES = (GEOFENCE_PREFIX, NO_GPS_PUNCH, NO_GPS_PROJECT, NOT_ALLOWED_ON_PROJECT)
@@ -52,7 +54,11 @@ DAY_PREFIXES = (
 	SUPERVISOR_NOT_OUT,
 	MIXED_PREFIX,
 	ALREADY_MARKED_PREFIX,
+	MORNING_BEFORE_NIGHT,
 )
+# A punch before noon on the date a night starts is no part of that night (19:00 to 07:00): it is
+# the check-out of a night whose check-in was missed, or a day shift worked before the night.
+NIGHT_DAY_FROM = time(12, 0)
 
 
 def is_blocking(reason: str, settings) -> bool:
@@ -186,6 +192,12 @@ def evaluate_day(logs: list, day: date, settings) -> list[str]:
 		reasons.append(MISSING_OUT)
 	if ins and outs and outs[-1].time < ins[0].time:
 		reasons.append(OUT_BEFORE_IN)
+	# Without this a 07:40 scan became the night's check-in and the night a 24-hour day. HR rejects
+	# the stray scan (or adds the missing IN on the night before) and the night is marked.
+	if work_day.night_on(logs[0].employee, day) and any(
+		getdate(l.time) == getdate(day) and get_datetime(l.time).time() < NIGHT_DAY_FROM for l in logs
+	):
+		reasons.append(MORNING_BEFORE_NIGHT)
 
 	projects = []
 	for l in logs:
