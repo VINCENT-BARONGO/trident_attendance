@@ -262,6 +262,32 @@ class TestNightWorkDay(ShiftCase):
 		)
 		self.assertEqual([(getdate(r.attendance_date), round(r.working_hours, 1), r.status) for r in rows], [(n, 12.0, "Present")])
 
+	def test_a_morning_scan_on_the_night_s_date_holds_the_night(self):
+		"""A missed check-in the night before left this 07:40 check-out on its own: it is held for
+		HR, never the night's check-in (that made one Attendance of 24 hours)."""
+		n = self.night
+		stray = punch(self.employee, "OUT", get_datetime(f"{n} 07:40:00"))
+		punch(self.employee, "IN", get_datetime(f"{n} 19:30:00"))
+		punch(self.employee, "OUT", get_datetime(f"{add_days(n, 1)} 07:35:00"))
+		summary = {"days": 0, "marked": 0, "held": 0, "errors": 0, "results": []}
+		tasks._finalise_days(tasks.get_settings(), add_days(n, 1), summary, commit_each=False)
+		mine = {r["date"]: r for r in summary["results"] if r["employee"] == self.employee}
+		self.assertEqual(mine[str(n)]["status"], "held")
+		self.assertIn("Morning punch before the night", mine[str(n)]["reasons"])
+		self.assertFalse(frappe.get_all("Attendance", filters={"employee": self.employee, "docstatus": 1}))
+		# HR rejects the stray scan: the night is marked, twelve hours, not twenty-four.
+		frappe.db.set_value("Employee Checkin", stray, "custom_review_status", tasks.STATUS_REJECTED)
+		work_day.clear_cache()
+		self.assertEqual(tasks.finalise_group(self.employee, n)["status"], "marked")
+		rows = frappe.get_all("Attendance", filters={"employee": self.employee, "docstatus": 1}, fields=["working_hours"])
+		self.assertEqual([round(r.working_hours, 1) for r in rows], [12.1])
+
+	def test_an_afternoon_scan_still_belongs_to_the_night(self):
+		n = self.night
+		punch(self.employee, "IN", get_datetime(f"{n} 16:15:00"))
+		punch(self.employee, "OUT", get_datetime(f"{add_days(n, 1)} 06:40:00"))
+		self.assertEqual(tasks.finalise_group(self.employee, n)["status"], "marked")
+
 	def test_without_a_shift_the_same_punches_are_two_broken_days(self):
 		frappe.db.delete("Shift Assignment", {"employee": self.employee})
 		work_day.clear_cache()

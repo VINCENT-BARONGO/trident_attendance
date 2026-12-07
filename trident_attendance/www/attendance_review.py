@@ -73,6 +73,7 @@ REASON_HINTS = {
 	"Supervisor not checked in first": _("The supervisor must check themselves in (face Matched) before workers."),
 	"Supervisor not checked out first": _("The supervisor must check themselves out before workers."),
 	"Mixed projects:": _("Worked at more than one site; the last OUT's project is used."),
+	"Morning punch before the night": _("A morning punch on the day a night starts: the check-out of a night whose IN was missed, or a day worked before the night. Reject it, or add the missing IN on the night before."),
 	"Attendance already marked:": _("An Attendance already exists for this day. Cancel & re-mark rebuilds it from the punches."),
 	"Rejected:": _("Rejected by a reviewer."),
 }
