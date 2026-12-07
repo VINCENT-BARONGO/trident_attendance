@@ -191,8 +191,15 @@ class TestOwnLeave(OwnRecordsCase):
 
 	def test_attach_sheet_to_own_leave_only(self):
 		import base64
+		import io
 
-		pdf = base64.b64encode(b"%PDF-1.4 sick sheet").decode()
+		from pypdf import PdfWriter
+
+		writer, buf = PdfWriter(), io.BytesIO()
+		writer.add_blank_page(width=72, height=72)
+		writer.write(buf)
+		pdf = base64.b64encode(buf.getvalue()).decode()
+		damaged = base64.b64encode(b"%PDF-1.4 sick sheet").decode()
 		self.as_employee()
 		mine = self.apply()["name"]
 		frappe.set_user(self.other_user)
@@ -211,6 +218,7 @@ class TestOwnLeave(OwnRecordsCase):
 		self.assertTrue(attach_own_leave_file(mine, jpg)["file_name"].endswith(".jpg"))
 		self.assertRaises(frappe.ValidationError, attach_own_leave_file, mine, base64.b64encode(b"MZ exe").decode())
 		self.assertRaises(frappe.ValidationError, attach_own_leave_file, mine, "not base64!")
+		self.assertRaises(frappe.ValidationError, attach_own_leave_file, mine, damaged)
 		self.assertRaises(frappe.ValidationError, attach_own_leave_file, mine, "")
 		withdraw_own_leave(mine)
 		self.assertRaises(frappe.ValidationError, attach_own_leave_file, mine, pdf)

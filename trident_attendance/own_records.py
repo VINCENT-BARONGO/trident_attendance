@@ -250,5 +250,13 @@ def attach_own_leave_file(name, content, file_name=None):
 			"content": data,
 		}
 	)
-	doc.insert(ignore_permissions=True)
+	try:
+		doc.insert(ignore_permissions=True)
+	except frappe.ValidationError:
+		raise
+	except Exception:
+		# Frappe reads a PDF as it saves it (pypdf); a damaged one must be a plain refusal, not a server error.
+		if ext != "pdf":
+			raise
+		frappe.throw(_("The PDF could not be read. Send it again, or send a photo."), frappe.ValidationError)
 	return {"name": doc.name, "file_name": doc.file_name, "file_url": doc.file_url, "is_private": doc.is_private}
