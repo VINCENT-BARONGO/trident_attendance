@@ -193,6 +193,7 @@ class TestOwnLeave(OwnRecordsCase):
 		import base64
 		import io
 
+		from PIL import Image
 		from pypdf import PdfWriter
 
 		writer, buf = PdfWriter(), io.BytesIO()
@@ -214,11 +215,15 @@ class TestOwnLeave(OwnRecordsCase):
 			frappe.db.get_value("File", out["name"], ["attached_to_doctype", "attached_to_name"]),
 			("Leave Application", mine),
 		)
-		jpg = base64.b64encode(bytes([255, 216, 255]) + b"photo").decode()
+		buf = io.BytesIO()
+		Image.new("RGB", (4, 4), "white").save(buf, "JPEG")
+		jpg = base64.b64encode(buf.getvalue()).decode()
+		damaged_jpg = base64.b64encode(bytes([255, 216, 255]) + b"photo").decode()
 		self.assertTrue(attach_own_leave_file(mine, jpg)["file_name"].endswith(".jpg"))
 		self.assertRaises(frappe.ValidationError, attach_own_leave_file, mine, base64.b64encode(b"MZ exe").decode())
 		self.assertRaises(frappe.ValidationError, attach_own_leave_file, mine, "not base64!")
 		self.assertRaises(frappe.ValidationError, attach_own_leave_file, mine, damaged)
+		self.assertRaises(frappe.ValidationError, attach_own_leave_file, mine, damaged_jpg)
 		self.assertRaises(frappe.ValidationError, attach_own_leave_file, mine, "")
 		withdraw_own_leave(mine)
 		self.assertRaises(frappe.ValidationError, attach_own_leave_file, mine, pdf)

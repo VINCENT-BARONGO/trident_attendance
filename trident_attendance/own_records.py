@@ -255,8 +255,11 @@ def attach_own_leave_file(name, content, file_name=None):
 	except frappe.ValidationError:
 		raise
 	except Exception:
-		# Frappe reads a PDF as it saves it (pypdf); a damaged one must be a plain refusal, not a server error.
-		if ext != "pdf":
-			raise
-		frappe.throw(_("The PDF could not be read. Send it again, or send a photo."), frappe.ValidationError)
+		# Frappe reads a PDF (pypdf) and a JPG (Pillow, to strip its EXIF) as it saves it; a damaged one
+		# must be a plain refusal, not a server error.
+		if ext == "pdf":
+			frappe.throw(_("The PDF could not be read. Send it again, or send a photo."), frappe.ValidationError)
+		if ext == "jpg":
+			frappe.throw(_("The photo could not be read. Take it again."), frappe.ValidationError)
+		raise
 	return {"name": doc.name, "file_name": doc.file_name, "file_url": doc.file_url, "is_private": doc.is_private}
